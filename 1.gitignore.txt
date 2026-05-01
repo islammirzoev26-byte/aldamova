@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.dll
+*.dylib
+favorites.json
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.tmp

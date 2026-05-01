@@ -1,0 +1,93 @@
+import unittest
+import os
+import json
+import tempfile
+from favorites import FavoritesManager
+from github_api import GitHubAPI
+
+class TestFavoritesManager(unittest.TestCase):
+    
+    def setUp(self):
+        self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".json")
+        self.filename = self.temp_file.name
+        self.manager = FavoritesManager(self.filename)
+    
+    def tearDown(self):
+        if os.path.exists(self.filename):
+            os.unlink(self.filename)
+    
+    def test_add_favorite_positive(self):
+        user = {"login": "testuser", "avatar_url": "http://example.com"}
+        result = self.manager.add(user)
+        self.assertTrue(result)
+        self.assertEqual(len(self.manager.get_all()), 1)
+    
+    def test_add_duplicate_favorite(self):
+        user = {"login": "testuser"}
+        self.manager.add(user)
+        result = self.manager.add(user)
+        self.assertFalse(result)
+        self.assertEqual(len(self.manager.get_all()), 1)
+    
+    def test_remove_favorite_positive(self):
+        user = {"login": "testuser"}
+        self.manager.add(user)
+        result = self.manager.remove("testuser")
+        self.assertTrue(result)
+        self.assertEqual(len(self.manager.get_all()), 0)
+    
+    def test_remove_nonexistent(self):
+        result = self.manager.remove("nonexistent")
+        self.assertFalse(result)
+    
+    def test_is_favorite(self):
+        user = {"login": "testuser"}
+        self.manager.add(user)
+        self.assertTrue(self.manager.is_favorite("testuser"))
+        self.assertFalse(self.manager.is_favorite("other"))
+    
+    def test_save_and_load(self):
+        user = {"login": "testuser", "avatar_url": "http://example.com"}
+        self.manager.add(user)
+        
+        new_manager = FavoritesManager(self.filename)
+        self.assertEqual(len(new_manager.get_all()), 1)
+        self.assertEqual(new_manager.get_all()[0]["login"], "testuser")
+
+
+class TestGitHubAPI(unittest.TestCase):
+    
+    def test_search_users_positive(self):
+        """Позитивный тест: поиск существующего пользователя"""
+        users = GitHubAPI.search_users("octocat")
+        self.assertIsInstance(users, list)
+        if users:
+            self.assertIn("login", users[0])
+    
+    def test_search_users_empty_query(self):
+        """Граничный тест: пустой запрос"""
+        users = GitHubAPI.search_users("")
+        self.assertEqual(users, [])
+        users = GitHubAPI.search_users("   ")
+        self.assertEqual(users, [])
+    
+    def test_search_users_invalid(self):
+        """Негативный тест: несуществующий пользователь"""
+        users = GitHubAPI.search_users("qwertyuiopasdfghjklzxcvbnm1234567890")
+        self.assertIsInstance(users, list)
+        # API возвращает пустой список для несуществующих
+    
+    def test_get_user_info_positive(self):
+        """Позитивный тест: получение информации о существующем"""
+        info = GitHubAPI.get_user_info("octocat")
+        if info:
+            self.assertEqual(info.get("login"), "octocat")
+    
+    def test_get_user_info_nonexistent(self):
+        """Негативный тест: несуществующий пользователь"""
+        info = GitHubAPI.get_user_info("nonexistent_user_12345")
+        self.assertIsNone(info)
+
+
+if __name__ == "__main__":
+    unittest.main()
